@@ -100,3 +100,7 @@ node --test tests/*.test.mjs
 ## License
 
 MIT.
+
+## Version History
+
+- v0.12.6 — 2026-12-12: merged long-term memory + journal, shelf Reader, single agent, zh/en labels; 92 tests.
