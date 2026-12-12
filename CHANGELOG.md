@@ -3,6 +3,26 @@
 All notable changes to dsh-memory-layer. The canonical history also lives in the README
 version-history table; this file exists so the changes are visible on npm and in the tarball.
 
+## v0.12.7 — 2026-12-12
+
+### Changed
+
+- 适配 DSH 0.3.0-rc.1：`engines.dsh` 由 `>=0.2.0-rc.2 <0.3.0-0` 放宽到 `^0.3.0-rc.1`，
+  `peerDependencies` 的 `@deepseek-ai/dsh-session` / `@deepseek-ai/dsh-tools` 同步更新。
+  Node 要求对齐宿主：`^24.22.3 || >=26.13.1`。
+- 核对 0.3.0-rc.1 实际接口后未发现契约断裂：`systemPrompt.context` / `systemPrompt.section`、
+  `tools.register`（parameters 仍是原始 JSON Schema、output 仍需 schema+render）、
+  `commands.register`、`session/event`、`webServer.register` 的 kind=prefix 路由、
+  客户端 `__ModuleLoader__` 加载与 `sidebar.panellist` + `main` slot 注册均可继续使用。
+- `/memory-layer/api` 路由显式声明 `auth: 'required'`：DSH 0.2.2-rc.2 起 WebServer 路由默认要求认证，
+  浏览器端 fetch 走同源签名 Cookie，第三方网页/进程不再能直接读写记忆接口。
+
+### Fixed
+
+- `memory` 工具的 list / query 渲染：旧 render 读的是条目上不存在的 `source` / `title` 字段，
+  列表输出成了「- [undefined] undefined」。改为按真实字段输出 `[类型] 正文（fp …/权重/命中）`，
+  指纹直接可见，`update` / `remove` / `pin` 才有法接上。
+
 ## v0.12.6 — 2026-12-12
 
 ### Fixed

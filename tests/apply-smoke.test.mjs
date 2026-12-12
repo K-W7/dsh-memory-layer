@@ -74,6 +74,19 @@ test('注入文本：每个 context 求值都不抛错（懒求值回归）', ()
   }
 })
 
+test('memory 工具：list 渲染用真实字段（回归：旧版读 source/title → [undefined] undefined）', () => {
+  const tool = REG.tools.find((t) => t.name === 'memory')
+  assert.ok(tool && typeof tool.output.render === 'function')
+  const blocks = tool.output.render({}, {
+    ok: true,
+    entries: [{ layer: 'hot', fp: 'abc123def456', text: '示例记忆', weight: 3, hits: 2, status: 'active' }],
+  })
+  const text = blocks.map((b) => b.text || '').join('\n')
+  assert.ok(!text.includes('undefined'), text)
+  assert.ok(text.includes('abc123def456'), '渲染里应带指纹：' + text)
+  assert.ok(text.includes('示例记忆'), '渲染里应带正文：' + text)
+})
+
 test('knowledge/journal 工具：写、读、搜、列都可执行', async () => {
   const knowledge = REG.tools.find((t) => t.name === 'knowledge')
   const journal = REG.tools.find((t) => t.name === 'journal')

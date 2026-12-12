@@ -11,8 +11,8 @@
 //   session-state.mjs 会话沉淀状态
 //   db.mjs            SQLite 数据层
 //
-// 目标运行时：@deepseek-ai/dsh-* 0.2.x（v0.11 修正：旧注释写的是 0.1.x，与 package.json
-// 的 peerDependencies `>=0.2.0-rc.2 <0.3.0-0` 不符）。
+// 目标运行时：@deepseek-ai/dsh-* 0.3.x（0.3.0-rc.1 实机核准：systemPrompt / tools /
+// commands / sessions / llm / webServer 契约未变；package.json engines.dsh `^0.3.0-rc.1`）。
 // ============================================================================
 
 import fs from 'node:fs'
@@ -213,7 +213,19 @@ function makeMemoryTool(ctx) {
         if (!value.ok) return [{ type: 'text', text: value.error || 'memory 操作失败' }]
         if (Array.isArray(value.entries)) {
           if (!value.entries.length) return [{ type: 'text', text: '（无匹配记忆）' }]
-          return [{ type: 'text', text: value.entries.map((e) => `- [${e.source}] ${e.title}`).join('\n') }]
+          // v0.12.7：条目字段来自 queryEntries（layer/fp/text/weight/hits/pinned/status），
+          // 旧 render 读的是 e.source / e.title —— 这两个字段并不存在，list/query 会显示成
+          // 「[undefined] undefined」。顺带把 fp 暴露出来，update/remove/pin 才有法接上。
+          return [{
+            type: 'text',
+            text: value.entries.map((e) => {
+              const text = String(e.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 160)
+              // status 只有 ok / warning 两种；只有 warning（权重已跌破 decay 阈值）值得占位。
+              const head = `[${e.layer || e.fragment_type || '?'}${e.pinned ? '·钉' : ''}${e.status === 'warning' ? '·待沉淀' : ''}]`
+              const tail = e.fp ? `（fp:${e.fp} w=${e.weight ?? 0} 命中${e.hits ?? 0}）` : ''
+              return `- ${head} ${text}${tail}`
+            }).join('\n'),
+          }]
         }
         if (value.skipped) return [{ type: 'text', text: '重复记忆，已跳过' }]
         if (value.note) return [{ type: 'text', text: value.note }]
@@ -683,6 +695,10 @@ export function apply(ctx, config = {}) {
     httpCtx.effect(() => httpCtx.webServer.register({
       kind: 'prefix',
       path: '/memory-layer/api',
+      // DSH 0.2.2-rc.2 起 webserver 路由默认要求认证（auth 默认 'required'）。
+      // 这里显式声明：浏览器端 fetch 是同源请求、自动带签名 Cookie，第三方网页/进程
+      // 拿不到 Peer，记忆接口不会因为默认值变化而裸奔在本地端口上。
+      auth: 'required',
       handler: async (req, res) => {
         const url = new URL(req.url ?? '/', 'https://dsh.invalid')
         const p = url.pathname.replace(/^\/memory-layer\/api/, '') || '/'

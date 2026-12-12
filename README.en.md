@@ -2,7 +2,7 @@
 
 > **A memory layer for DeepSeek Harness**: working memory, long-term memory, and a private journal — in one local plugin.
 
-**v0.12.6** · MIT · DSH 0.2.x · Node ≥ 22.19.0
+**v0.12.7** · MIT · DSH 0.3.x (`^0.3.0-rc.1`) · Node `^24.22.3 || >=26.13.1`
 
 ---
 
@@ -103,4 +103,5 @@ MIT.
 
 ## Version History
 
+- v0.12.7 — 2026-12-12: adapted to DSH 0.3.0-rc.1 (engines widened to `^0.3.0-rc.1`, memory API explicitly requires auth); 92 tests.
 - v0.12.6 — 2026-12-12: merged long-term memory + journal, shelf Reader, single agent, zh/en labels; 92 tests.
