@@ -26,11 +26,22 @@ import { DatabaseSync } from 'node:sqlite'
 // 路径惰性求值：每次 openDb 时读环境变量，避免模块加载时机（ESM 静态
 // import 提升）早于 env 设置导致测试/运行绑定错误路径——2026-08-19 教训：
 // 测试静态 import db.mjs 抢在 env 设置前加载，真实库被 DELETE 清空。
-function biomemoryDir() {
-  return process.env.DSH_BIOMEMORY_DIR || path.join(os.homedir(), '.dsh', 'biomemory')
+function memoryDir() {
+  const explicit = process.env.DSH_MEMORY_LAYER_DIR || process.env.DSH_BIOMEMORY_DIR
+  if (explicit) return explicit
+  const home = path.join(os.homedir(), '.dsh')
+  const next = path.join(home, 'memory-layer')
+  const legacy = path.join(home, 'biomemory')
+  try {
+    if (!fs.existsSync(path.join(next, 'memory.db')) && fs.existsSync(path.join(legacy, 'biomemory.db'))) {
+      fs.mkdirSync(next, { recursive: true })
+      fs.copyFileSync(path.join(legacy, 'biomemory.db'), path.join(next, 'memory.db'))
+    }
+  } catch { /* migration is best-effort */ }
+  return next
 }
-export function dbPath() { return path.join(biomemoryDir(), 'biomemory.db') }
-export function backupDir() { return path.join(biomemoryDir(), 'backup') }
+export function dbPath() { return path.join(memoryDir(), 'memory.db') }
+export function backupDir() { return path.join(memoryDir(), 'backup') }
 export const MAX_BACKUPS = 7
 
 let _db = null
@@ -38,7 +49,7 @@ let _db = null
 /** 打开（或创建）数据库；返回 DatabaseSync 实例 */
 export function openDb() {
   if (_db) return _db
-  fs.mkdirSync(biomemoryDir(), { recursive: true })
+  fs.mkdirSync(memoryDir(), { recursive: true })
   const db = new DatabaseSync(dbPath())
   db.exec('PRAGMA journal_mode = WAL')
   db.exec('PRAGMA synchronous = NORMAL')
@@ -397,7 +408,7 @@ export function backupDb() {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '-' + String(Date.now() % 1000).padStart(3, '0')
   // 同一毫秒内连续备份会撞名（时间戳只有毫秒精度），直接 copyFile 会**静默覆盖**
   // 上一份备份——「每次备份独立文件」是备份语义的底线，这里补序号后缀兜底。
-  const base = path.join(dir, `biomemory-${stamp}`)
+  const base = path.join(dir, `memory-${stamp}`)
   let target = `${base}.db`
   for (let n = 2; fs.existsSync(target); n += 1) target = `${base}-${n}.db`
   fs.copyFileSync(dbPath(), target)

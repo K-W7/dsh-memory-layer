@@ -178,7 +178,7 @@ test('restoreEntry：墓碑（deleted）可直接复活，不报「仍存在」�
 
 test('stats 集成：dbPath/vectors/migration 可序列化', () => {
   const s = db.stats()
-  assert.ok(s.dbPath.endsWith('biomemory.db'))
+  assert.ok(s.dbPath.endsWith('memory.db'))
   const m = db.migrationStatus()
   assert.ok('migrated' in m)
 })

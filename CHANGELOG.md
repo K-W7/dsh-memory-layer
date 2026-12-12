@@ -3,6 +3,79 @@
 All notable changes to dsh-memory-layer. The canonical history also lives in the README
 version-history table; this file exists so the changes are visible on npm and in the tarball.
 
+## v0.12.6 — 2026-12-12
+
+### Fixed
+
+- 书脊改用固定中间调色板（蓝/绿/赭/朱砂/灰），不再用主题 token——暗色主题下 danger/secondary 会接近黑，书架出现一半亮一半黑。
+## v0.12.5 — 2026-12-12
+
+### Fixed
+
+- 恢复书脊配色：0.12.3 客户端重写时把每本书的 5 色轮换背景弄丢了，书架变成清一色灰。
+## v0.12.4 — 2026-12-12
+
+### Fixed
+
+- 恢复 `knowledgeIndexText`：删回忆块时把长期记忆索引的求值函数一起删掉了，导致 prompt 组装报
+  `knowledgeIndexText is not defined`。
+- 新增「每个 context 求值都不抛错」的懒求值回归测试，防止注入段再次引用不存在的函数。
+
+## v0.12.3 — 2026-12-12
+
+### Added
+
+- **长期记忆新建 / 删除 / 标签编辑**：书架「新建」、Reader 里「编辑」可改标题、标签、正文，「删除」带确认。
+- **设置页**：可在界面里改 `knowledgeDir` 与 `journalDir`，走 `/memory-layer/api/config`。
+- **中英双语**：客户端按 shell locale 切换 zh/en 文案。
+
+### Changed
+
+- 新增 `POST /memory-layer/api/knowledge/delete`；`/config` 接受 `journalDir`。
+
+## v0.12.2 — 2026-12-12
+
+### Changed
+
+- **单智能体**：日志不再按 agent 分文件，统一写 `journal.jsonl`（读取时兼容旧文件）；工具与 API 移除了 agent 参数。
+- **英文 README 重写**：按 0.12.x 的实际结构、工具与数据路径重写。
+
+## v0.12.1 — 2026-12-12
+
+### Changed
+
+- **移除回忆功能**：删除 `memory_recall` 工具与 recall-all 模块；书架已能直接翻阅记忆。
+- **长期记忆索引注入**：新增 `injectKnowledge`（默认开），每轮只列最近 12 个标题，正文用 `knowledge` 工具读。
+
+### Fixed
+
+- 编辑长期记忆保留 tags 与 created。
+- 日志写入自动落到已有 agent 文件（不再固定 `default`）。
+- 书架底部「还有 N 本」按过滤结果计数。
+
+## v0.12.0-dev.4 — 2026-12-12
+
+### Changed
+
+- **合并长期记忆与日志**：SQLite 工作记忆 + Markdown 长期记忆（`src/host/knowledge.mjs`）+
+  JSONL 日志（`src/host/journal.mjs`），一条内容只存一处。
+- **重命名**：API 前缀 `/memory-layer/api`；配置 `~/.dsh/memory-layer/config.json`；
+  DB `~/.dsh/memory-layer/memory.db`；日志 `~/.dsh/memory-layer/journal`；
+  环境变量 `DSH_MEMORY_LAYER_*`。旧路径只作首次迁移来源。
+- **界面**：书架 12 格 + 展开滚动、7 字 upright 书脊、Markdown Reader、长期记忆编辑、
+  日志写入。
+- **工具**：新增 `knowledge`（search/read/write）与 `journal`（list/read/write）。
+
+### Fixed
+
+- 长期记忆编辑不再清空 tags、不再重置 created。
+- 日志写入自动落到已有 agent 文件（不再固定 `default`）。
+- 书架底部「还有 N 本」按过滤结果计数。
+
+### Tests
+
+- `tests/knowledge.test.mjs`、`tests/journal.test.mjs`。
+
 ## v0.11.3 — 2026-10-31
 
 ### Added

@@ -1,18 +1,24 @@
 {
   "name": "dsh-memory-layer",
   "description": "Remembers preferences and decisions across sessions and brings them back in new ones; data stays on your machine.",
-  "version": "0.11.3",
+  "version": "0.12.6",
   "type": "module",
   "main": "./index.mjs",
   "exports": {
     ".": "./index.mjs",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./client": "./client.js",
+    "./icon": "./icon.svg"
   },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
     }
   },
   "peerDependencies": {
@@ -37,6 +43,7 @@
   },
   "license": "MIT",
   "files": [
+    "client.js",
     "index.mjs",
     "db.mjs",
     "shared.mjs",
@@ -56,7 +63,11 @@
     "README.en.md",
     "CHANGELOG.md",
     "ARCHITECTURE.md",
-    "LICENSE"
+    "LICENSE",
+    "src/host/knowledge.mjs",
+    "src/host/journal.mjs",
+    "docs",
+    "icon.svg"
   ],
   "repository": {
     "type": "git",

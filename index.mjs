@@ -16,6 +16,7 @@
 // ============================================================================
 
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import * as db from './db.mjs'
 
@@ -39,6 +40,8 @@ import { compact, dump } from './compact.mjs'
 import { recallBySignals, buildInjection, explain } from './recall.mjs'
 import { needsAbsoluteDate } from './time.mjs'
 import { markSummaryPending, clearSummaryPending, isSummaryPending } from './session-state.mjs'
+import { resolveKnowledgeDir, listKnowledge, readKnowledge, writeKnowledge, deleteKnowledge } from './src/host/knowledge.mjs'
+import { resolveJournalDir, listJournal, readJournal, appendJournal } from './src/host/journal.mjs'
 
 export const inject = ['tools', 'systemPrompt']
 
@@ -127,9 +130,9 @@ function requestAllowed(req) {
 // v0.8.1：按需抽取持有的宿主服务上下文（在 ctx.inject(['sessions','llm']) 的回调里赋值）
 
 // ---------- 读取请求体（Web API 用） ----------
-// v0.8.0：加大小上限（默认 1 MiB，可用 DSH_BIOMEMORY_BODY_LIMIT 覆盖）——旧实现无限缓冲，
+// v0.8.0：加大小上限（默认 1 MiB，可用 DSH_MEMORY_LAYER_BODY_LIMIT 覆盖）——旧实现无限缓冲，
 // 本机任何进程都能用超大 body 把插件内存打满。
-const BODY_LIMIT = Number(process.env.DSH_BIOMEMORY_BODY_LIMIT) > 0 ? Number(process.env.DSH_BIOMEMORY_BODY_LIMIT) : 1024 * 1024
+const BODY_LIMIT = Number(process.env.DSH_MEMORY_LAYER_BODY_LIMIT) > 0 ? Number(process.env.DSH_MEMORY_LAYER_BODY_LIMIT) : 1024 * 1024
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = []
@@ -210,7 +213,7 @@ function makeMemoryTool(ctx) {
         if (!value.ok) return [{ type: 'text', text: value.error || 'memory 操作失败' }]
         if (Array.isArray(value.entries)) {
           if (!value.entries.length) return [{ type: 'text', text: '（无匹配记忆）' }]
-          return [{ type: 'text', text: value.entries.map((e) => `- [${e.layer}]${e.memory_class ? `[${e.memory_class}]` : ''} ${e.text}`).join('\n') }]
+          return [{ type: 'text', text: value.entries.map((e) => `- [${e.source}] ${e.title}`).join('\n') }]
         }
         if (value.skipped) return [{ type: 'text', text: '重复记忆，已跳过' }]
         if (value.note) return [{ type: 'text', text: value.note }]
@@ -303,37 +306,132 @@ function makeMemoryTool(ctx) {
   }
 }
 
-function makeRecallTool() {
+function knowledgeIndexText() {
+  try {
+    const rows = listKnowledge(resolveKnowledgeDir(CFG)).slice(0, 12)
+    if (rows.length === 0) return ''
+    const lines = rows.map((entry) => '- ' + entry.title + (entry.updated ? '（' + String(entry.updated).slice(0, 10) + '）' : ''))
+    return ['## 长期记忆索引（Markdown）', '以下只是标题；需要正文时用 knowledge 工具 read，写入用 knowledge write。', ...lines].join('\n')
+  } catch {
+    return ''
+  }
+}
+
+// ---------- v0.12：长期记忆与日志工具 ----------
+
+function makeKnowledgeTool() {
   return {
-    name: 'memory_recall',
-    description: '跨会话记忆召回：查询长期记忆体与项目档案（与 memory query 相同，语义上用于"你还记得…吗"场景）',
+    name: 'knowledge',
+    description: '长期记忆（Markdown 知识库）：action=search 关键词检索，read 读一条全文，write 新增或修订一条（entry 已存在则覆盖）。',
     parameters: {
       type: 'object',
-      properties: { text: { type: 'string', description: '查询关键词' } },
-      required: ['text'],
+      properties: {
+        action: { type: 'string', enum: ['search', 'read', 'write'], description: 'search / read / write' },
+        query: { type: 'string', description: 'search 的关键词；空则列最近条目' },
+        entry: { type: 'string', description: 'read / write 的条目 id；write 省略则新建' },
+        title: { type: 'string', description: 'write 的标题，默认取正文第一行' },
+        tags: { type: 'array', items: { type: 'string' }, description: 'write 的标签' },
+        content: { type: 'string', description: 'write 的 Markdown 正文' },
+        limit: { type: 'number', description: 'search 返回条数，默认 10' },
+      },
+      required: ['action'],
     },
     output: {
       schema: {
         type: 'object',
         properties: {
           ok: { type: 'boolean' },
-          entries: {
-            type: 'array',
-            items: { type: 'object', properties: { layer: { type: 'string' }, text: { type: 'string' } }, additionalProperties: true },
-          },
+          entries: { type: 'array', items: { type: 'object', additionalProperties: true } },
+          entry: { type: 'object', additionalProperties: true },
         },
         required: ['ok'],
       },
       render(args, value) {
-        if (!Array.isArray(value.entries) || !value.entries.length) return [{ type: 'text', text: '（无匹配记忆）' }]
-        return [{ type: 'text', text: value.entries.map((e) => `- [${e.layer}]${e.memory_class ? `[${e.memory_class}]` : ''} ${e.text}`).join('\n') }]
+        if (Array.isArray(value.entries)) {
+          if (value.entries.length === 0) return [{ type: 'text', text: '（没有匹配的长期记忆）' }]
+          return [{ type: 'text', text: value.entries.map((e) => '- ' + e.title + ' [' + (e.tags || []).join(',') + ']').join('\n') }]
+        }
+        if (value.entry) return [{ type: 'text', text: '# ' + value.entry.title + '\n\n' + String(value.entry.content || '').slice(0, 2000) }]
+        return [{ type: 'text', text: 'ok' }]
       },
     },
-    presentCall(args) {
-      return { card: 'generic', title: '记忆召回', kind: 'other', rawInput: args }
+    async execute(args) {
+      const action = String(args?.action || 'search')
+      const dir = resolveKnowledgeDir(CFG)
+      if (action === 'search') {
+        const q = String(args?.query || '').toLowerCase()
+        const entries = listKnowledge(dir)
+          .filter((e) => q === '' || (e.title + ' ' + (e.tags || []).join(' ') + ' ' + (e.snippet || '')).toLowerCase().includes(q))
+          .slice(0, Math.max(1, Math.min(25, Number(args?.limit) || 10)))
+        return { ok: true, entries }
+      }
+      if (action === 'read') return { ok: true, entry: readKnowledge(dir, String(args?.entry || '')) }
+      if (action === 'write') {
+        const id = String(args?.entry || '').trim() || 'k-' + Date.now().toString(36)
+        let existing = null
+        try { existing = readKnowledge(dir, id) } catch { /* new entry */ }
+        const entry = writeKnowledge(dir, {
+          id,
+          title: args?.title ?? existing?.title,
+          tags: Array.isArray(args?.tags) ? args.tags : (existing?.tags ?? []),
+          content: args?.content ?? existing?.content,
+          created: existing?.created ?? '',
+        })
+        return { ok: true, entry }
+      }
+      throw new Error('bad-action')
+    },
+  }
+}
+
+function makeJournalTool() {
+  return {
+    name: 'journal',
+    description: '私有日志（只属于当前智能体）：action=list 列表，read 读一条，write 追加一条。',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'read', 'write'], description: 'list / read / write' },
+        entry: { type: 'string', description: 'read 的条目 id' },
+        query: { type: 'string', description: 'list 的关键词（可选）' },
+        title: { type: 'string', description: 'write 的标题' },
+        text: { type: 'string', description: 'write 的正文' },
+        limit: { type: 'number', description: 'list 条数，默认 20' },
+      },
+      required: ['action'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          ok: { type: 'boolean' },
+          entries: { type: 'array', items: { type: 'object', additionalProperties: true } },
+          entry: { type: 'object', additionalProperties: true },
+        },
+        required: ['ok'],
+      },
+      render(args, value) {
+        if (Array.isArray(value.entries)) {
+          if (value.entries.length === 0) return [{ type: 'text', text: '（还没有日志）' }]
+          return [{ type: 'text', text: value.entries.map((e) => '- ' + (e.at || '') + ' ' + e.title).join('\n') }]
+        }
+        if (value.entry) return [{ type: 'text', text: '# ' + value.entry.title + '\n\n' + String(value.entry.text || '').slice(0, 2000) }]
+        return [{ type: 'text', text: 'ok' }]
+      },
     },
     async execute(args) {
-      return { ok: true, entries: queryEntries((args || {}).text || '') }
+      const action = String(args?.action || 'list')
+      const dir = resolveJournalDir(CFG)
+      if (action === 'list') {
+        const q = String(args?.query || '').toLowerCase()
+        const entries = listJournal(dir)
+          .filter((e) => q === '' || (e.title || '').toLowerCase().includes(q))
+          .slice(0, Math.max(1, Math.min(100, Number(args?.limit) || 20)))
+        return { ok: true, entries }
+      }
+      if (action === 'read') return { ok: true, entry: readJournal(dir, String(args?.entry || '')) }
+      if (action === 'write') return { ok: true, entry: appendJournal(dir, { title: args?.title, text: args?.text }) }
+      throw new Error('bad-action')
     },
   }
 }
@@ -514,7 +612,7 @@ export function apply(ctx, config = {}) {
   } catch (err) {
     dbgLog(`fingerprint migration failed: ${String(err && err.message || err)}`)
   }
-  // 配置优先级：bundle 传入 config > 持久化 biomemory.config.json > 默认值
+  // 配置优先级：bundle 传入 config > 持久化 memory-layer.config.json > 默认值
   const persisted = loadConfig()
   setConfig({ ...DEFAULTS, ...persisted, ...(typeof config === 'object' && config ? config : {}) })
   selfHeal()
@@ -541,6 +639,15 @@ export function apply(ctx, config = {}) {
     })
   }
 
+  // 1.3 v0.12 长期记忆索引：只列标题，正文由 knowledge 工具按需读取
+  if (toBoolean(CFG.injectKnowledge) !== false) {
+    ctx.systemPrompt.context({
+      name: 'memory:knowledge-index',
+      order: -45,
+      text: () => knowledgeIndexText(),
+    })
+  }
+
   // 1.5 会话结束自动沉淀（v0.6）：turn/end(completed) 后注入总结指令
   // v0.11：这里的 catch 是**静默**的——一旦宿主不暴露 session/event，触发式召回与自动沉淀
   // 会一起失效且毫无提示。补偿手段放在 recallSectionText()：从未收到事件时 warn 一次，
@@ -563,9 +670,10 @@ export function apply(ctx, config = {}) {
     // 会话事件/提示词注入不可用则静默降级（不影响记忆读写）
   }
 
-  // 2. memory 工具 + memory_recall 工具
+  // 2. memory / knowledge / journal 工具
   ctx.tools.register(makeMemoryTool(ctx))
-  ctx.tools.register(makeRecallTool())
+  ctx.tools.register(makeKnowledgeTool())
+  ctx.tools.register(makeJournalTool())
 
   // 3. /memory 命令（可选服务，commands 缺失自动跳过）
   registerMemoryCommand(ctx)
@@ -574,10 +682,10 @@ export function apply(ctx, config = {}) {
   ctx.inject(['webServer'], (httpCtx) => {
     httpCtx.effect(() => httpCtx.webServer.register({
       kind: 'prefix',
-      path: '/biomemory/api',
+      path: '/memory-layer/api',
       handler: async (req, res) => {
         const url = new URL(req.url ?? '/', 'https://dsh.invalid')
-        const p = url.pathname.replace(/^\/biomemory\/api/, '') || '/'
+        const p = url.pathname.replace(/^\/memory-layer\/api/, '') || '/'
         res.setHeader('content-type', 'application/json; charset=utf-8')
         const send = (code, body) => {
           res.statusCode = code
@@ -601,7 +709,7 @@ export function apply(ctx, config = {}) {
           if (req.method === 'POST' && p === '/config') {
             let body = {}
             try { body = JSON.parse(await readBody(req)) } catch { /* ignore */ }
-            const allowed = ['decayThreshold', 'weightCap', 'hotTokenLimit', 'maxQueryResults', 'approvalFallback', 'nearDuplicateThreshold', 'nearDuplicateAction', 'sinkWindowMinutes', 'decisionChannelMax', 'decisionChannelChars', 'coldStartFallbackMax', 'injectSnapshot', 'injectRecall', 'injectSummary']
+            const allowed = ['decayThreshold', 'weightCap', 'hotTokenLimit', 'maxQueryResults', 'approvalFallback', 'nearDuplicateThreshold', 'nearDuplicateAction', 'sinkWindowMinutes', 'decisionChannelMax', 'decisionChannelChars', 'coldStartFallbackMax', 'injectSnapshot', 'injectRecall', 'injectSummary', 'injectKnowledge', 'knowledgeDir', 'journalDir']
             if (body.reset === true) {
               try { fs.unlinkSync(PATHS.config) } catch { /* ignore */ }
               setConfig({ ...DEFAULTS })
@@ -614,7 +722,8 @@ export function apply(ctx, config = {}) {
                 // 旧代码除 approvalFallback 外一律 Number()，于是：
                 if (k === 'approvalFallback') next[k] = body[k] === 'auto' ? 'auto' : 'deny'
                 else if (k === 'nearDuplicateAction') next[k] = body[k] === 'skip' ? 'skip' : 'merge'
-                else if (k === 'injectSnapshot' || k === 'injectRecall' || k === 'injectSummary') {
+                else if (k === 'knowledgeDir' || k === 'journalDir') next[k] = String(body[k] ?? '').trim()
+                else if (k === 'injectSnapshot' || k === 'injectRecall' || k === 'injectSummary' || k === 'injectKnowledge') {
                   // v0.11.3：布尔项按布尔落库——走 Number() 会把 false 存成 0，
                   // 下次 loadConfig 再被「只收正数」丢掉，等于关不掉。
                   next[k] = toBoolean(body[k]) ?? next[k]
@@ -649,6 +758,81 @@ export function apply(ctx, config = {}) {
               .map((e) => ({ layer: e.layer, fp: e.fp, kind: e.kind, mode: e.mode, weight: e.weight, hits: e.hits, ts: e.created_at, pinned: e.pinned, text: e.text, fragment_type: e.fragment_type, status: entryStatus(e) }))
             all.sort((a, b) => (b.pinned - a.pinned) || (b.weight - a.weight) || String(b.ts || '').localeCompare(String(a.ts || '')))
             return send(200, { ok: true, entries: all.slice(0, limit) })
+          }
+          if (req.method === 'GET' && p === '/knowledge') {
+            try {
+              const dir = resolveKnowledgeDir(CFG)
+              return send(200, { ok: true, dir, entries: listKnowledge(dir) })
+            } catch (error) {
+              return send(500, { ok: false, error: String(error?.message ?? error) })
+            }
+          }
+          if (req.method === 'GET' && p === '/knowledge/read') {
+            const id = String(url.searchParams.get('entry') || '')
+            try {
+              return send(200, { ok: true, entry: readKnowledge(resolveKnowledgeDir(CFG), id) })
+            } catch (error) {
+              const code = String(error?.message ?? error)
+              return send(code === 'no-entry' ? 404 : 400, { ok: false, error: code })
+            }
+          }
+          if (req.method === 'POST' && p === '/knowledge/save') {
+            let body = {}
+            try { body = JSON.parse(await readBody(req)) } catch { /* ignore */ }
+            try {
+              const dir = resolveKnowledgeDir(CFG)
+              const id = String(body.id || '').trim() || 'k-' + Date.now().toString(36)
+              let existing = null
+              try { existing = readKnowledge(dir, id) } catch { /* new entry */ }
+              const entry = writeKnowledge(dir, {
+                id,
+                title: body.title ?? existing?.title,
+                tags: Array.isArray(body.tags) ? body.tags : (existing?.tags ?? []),
+                content: body.content ?? existing?.content,
+                created: existing?.created ?? '',
+              })
+              return send(200, { ok: true, entry })
+            } catch (error) {
+              return send(400, { ok: false, error: String(error?.message ?? error) })
+            }
+          }
+          if (req.method === 'POST' && p === '/knowledge/delete') {
+            let body = {}
+            try { body = JSON.parse(await readBody(req)) } catch { /* ignore */ }
+            try {
+              return send(200, { ok: true, ...deleteKnowledge(resolveKnowledgeDir(CFG), String(body.entry || '')) })
+            } catch (error) {
+              const code = String(error?.message ?? error)
+              return send(code === 'no-entry' ? 404 : 400, { ok: false, error: code })
+            }
+          }
+          if (req.method === 'GET' && p === '/journal') {
+            try {
+              const dir = resolveJournalDir(CFG)
+              return send(200, { ok: true, dir, entries: listJournal(dir) })
+            } catch (error) {
+              return send(500, { ok: false, error: String(error?.message ?? error) })
+            }
+          }
+          if (req.method === 'GET' && p === '/journal/read') {
+            const id = String(url.searchParams.get('entry') || '')
+            try {
+              return send(200, { ok: true, entry: readJournal(resolveJournalDir(CFG), id) })
+            } catch (error) {
+              const code = String(error?.message ?? error)
+              return send(code === 'no-entry' ? 404 : 400, { ok: false, error: code })
+            }
+          }
+          if (req.method === 'POST' && p === '/journal/save') {
+            let body = {}
+            try { body = JSON.parse(await readBody(req)) } catch { /* ignore */ }
+            try {
+              const dir = resolveJournalDir(CFG)
+              const entry = appendJournal(dir, { title: body.title, text: body.text })
+              return send(200, { ok: true, entry })
+            } catch (error) {
+              return send(400, { ok: false, error: String(error?.message ?? error) })
+            }
           }
           if (req.method === 'POST' && p === '/entries/pin') {
             let body = {}

@@ -4,3 +4,10 @@ node_modules/
 *.log
 backups/
 dump-*.md
+
+*.db
+*.db-shm
+*.db-wal
+*.jsonl
+dist/
+

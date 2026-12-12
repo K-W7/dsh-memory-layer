@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <rect width="640" height="360" fill="#f6f0e4"/>
+  <rect x="24" y="24" width="184" height="312" rx="12" fill="#ece4d4" stroke="#d8cdb8"/>
+  <text x="40" y="48" fill="#7a6f5d" font-family="sans-serif" font-size="10" letter-spacing="2">书架 · 59 本</text>
+  <g>
+    <rect x="40" y="70" width="26" height="120" rx="2" fill="#c8553d"/>
+    <rect x="74" y="86" width="26" height="104" rx="2" fill="#5f7a5a"/>
+    <rect x="108" y="78" width="26" height="112" rx="2" fill="#b08a3e"/>
+    <rect x="142" y="94" width="26" height="96" rx="2" fill="#5b7080"/>
+    <rect x="40" y="216" width="26" height="100" rx="2" fill="#8a6a5a"/>
+    <rect x="74" y="228" width="26" height="88" rx="2" fill="#6f7a5a"/>
+    <rect x="108" y="220" width="26" height="96" rx="2" fill="#9a7a3e"/>
+    <rect x="142" y="232" width="26" height="84" rx="2" fill="#5f6a66"/>
+  </g>
+  <rect x="232" y="24" width="384" height="312" rx="4" fill="#fffaf0"/>
+  <rect x="232" y="24" width="10" height="312" fill="#e5dccb"/>
+  <text x="272" y="76" fill="#7a6f5d" font-family="sans-serif" font-size="9" letter-spacing="2">长期记忆 · 2026-12-12</text>
+  <text x="272" y="108" fill="#2b251d" font-family="serif" font-size="20">网页游戏《时间就是金钱》</text>
+  <text x="272" y="140" fill="#6b5f4c" font-family="sans-serif" font-size="10">写于 3 天前 · 来源 session 071a</text>
+  <g fill="#3a3329" font-family="serif" font-size="11">
+    <text x="272" y="176">余额 = 生命 = 弹药预算。开局 ¥20，每秒被动支出 0.9；</text>
+    <text x="272" y="196">击杀回钱、连击加成，上限 ¥30。单文件 HTML，无外部依赖。</text>
+    <text x="272" y="216">核心不是难度，是让「花钱」这件事有痛感。</text>
+  </g>
+  <g fill="#6b5f4c" font-family="sans-serif" font-size="9">
+    <rect x="272" y="238" width="40" height="18" rx="9" fill="none" stroke="#b9ad99"/>
+    <text x="280" y="250">游戏</text>
+    <rect x="320" y="238" width="46" height="18" rx="9" fill="none" stroke="#b9ad99"/>
+    <text x="328" y="250">Canvas</text>
+  </g>
+</svg>

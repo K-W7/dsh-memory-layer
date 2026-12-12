@@ -11,10 +11,12 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'biomem-apply-'))
 process.env.DSH_BIOMEMORY_DIR = path.join(tmp, 'biomemory')
 process.env.DSH_MEMORY_ROOT = tmp
 process.env.DSH_MEMORY_DEBUG = '1' // 逼出 dbgLog 路径
+process.env.DSH_MEMORY_LAYER_KNOWLEDGE_DIR = path.join(tmp, 'knowledge')
+process.env.DSH_MEMORY_LAYER_JOURNAL_DIR = path.join(tmp, 'journal')
 
 const mod = await import('../index.mjs')
 
-const REG = { tools: [], contexts: [], sections: [], commands: [], web: [] }
+const REG = { tools: [], contexts: [], contextFns: [], sections: [], commands: [], web: [] }
 after(() => { try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {} })
 
 const INJECT_ERRORS = []
@@ -26,23 +28,25 @@ function fakeCtx() {
     inject: (deps, cb) => { if (typeof cb === 'function') { try { cb(fakeCtx()) } catch (e) { INJECT_ERRORS.push(String(e && e.message)) } } },
     on: () => {},
     systemPrompt: {
-      context: (o) => REG.contexts.push(o.name),
+      context: (o) => { REG.contexts.push(o.name); REG.contextFns.push([o.name, o.text]) },
       section: (o) => REG.sections.push(o.name || '(匿名)'),
     },
     tools: { register: (t) => REG.tools.push(t) },
     commands: { register: (c) => REG.commands.push(c) },
-    webServer: { register: (r) => REG.web.push(r && r.kind) },
+    webServer: { register: (r) => REG.web.push(r) },
     logger: { info() {}, warn() {}, error() {} },
   }
 }
 
-test('apply()：不抛错，且注册 2 个工具 + 2 段注入 + 命令', () => {
+test('apply()：不抛错，且注册 3 个工具 + 3 段注入 + 命令', () => {
   assert.doesNotThrow(() => mod.apply(fakeCtx()))
   const names = REG.tools.map((t) => t.name)
   assert.ok(names.includes('memory'), JSON.stringify(names))
-  assert.ok(names.includes('memory_recall'), JSON.stringify(names))
+  assert.ok(names.includes('knowledge'), JSON.stringify(names))
+  assert.ok(names.includes('journal'), JSON.stringify(names))
   assert.ok(REG.contexts.includes('memory:snapshot'), JSON.stringify(REG.contexts))
   assert.ok(REG.contexts.includes('memory:triggered'), JSON.stringify(REG.contexts))
+  assert.ok(REG.contexts.includes('memory:knowledge-index'), JSON.stringify(REG.contexts))
   assert.ok(REG.commands.length >= 1, '命令未注册')
   assert.deepEqual(INJECT_ERRORS, [], '注入回调报错：' + INJECT_ERRORS.join(' / '))
 })
@@ -62,4 +66,44 @@ test('注入文本：renderSnapshot 与触发召回段可求值（无信号时�
   const snapshot = REG.contexts.length ? null : null
   // 触发召回段在无信号时必须返回空串，不占 token
   assert.equal(REG.contexts.includes('memory:triggered'), true)
+})
+test('注入文本：每个 context 求值都不抛错（懒求值回归）', () => {
+  for (const [name, fn] of REG.contextFns) {
+    assert.equal(typeof fn, 'function', name + ' 没有 text 函数')
+    assert.doesNotThrow(() => fn(), name + ' 求值抛错')
+  }
+})
+
+test('knowledge/journal 工具：写、读、搜、列都可执行', async () => {
+  const knowledge = REG.tools.find((t) => t.name === 'knowledge')
+  const journal = REG.tools.find((t) => t.name === 'journal')
+  assert.ok(knowledge && journal)
+  const written = await knowledge.execute({ action: 'write', entry: 'smoke-1', title: 'Smoke', tags: ['x'], content: 'hello smoke' })
+  assert.equal(written.ok, true, JSON.stringify(written).slice(0, 200))
+  const read = await knowledge.execute({ action: 'read', entry: 'smoke-1' })
+  assert.equal(read.entry.title, 'Smoke')
+  const search = await knowledge.execute({ action: 'search', query: 'smoke' })
+  assert.ok(Array.isArray(search.entries) && search.entries.length >= 1)
+  const jw = await journal.execute({ action: 'write', title: 'J', text: 'journal smoke' })
+  assert.equal(jw.ok, true, JSON.stringify(jw).slice(0, 200))
+  const jl = await journal.execute({ action: 'list' })
+  assert.ok(Array.isArray(jl.entries) && jl.entries.length >= 1)
+  const jr = await journal.execute({ action: 'read', entry: jl.entries[0].id })
+  assert.equal(jr.entry.text, 'journal smoke')
+})
+
+test('HTTP：/memory-layer/api/knowledge 路由可响应', async () => {
+  const route = REG.web.find((r) => r && r.path === '/memory-layer/api')
+  assert.ok(route && typeof route.handler === 'function')
+  let body = ''
+  const req = { url: '/memory-layer/api/knowledge', method: 'GET', headers: { host: '127.0.0.1:1' }, on() {} }
+  const res = {
+    statusCode: 200,
+    setHeader() {},
+    end(chunk) { body += String(chunk ?? '') },
+  }
+  await route.handler(req, res)
+  const parsed = JSON.parse(body)
+  assert.equal(parsed.ok, true, body.slice(0, 200))
+  assert.ok(Array.isArray(parsed.entries))
 })

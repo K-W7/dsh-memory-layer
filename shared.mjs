@@ -13,7 +13,7 @@ import crypto from 'node:crypto'
 import * as db from './db.mjs'
 
 // 记忆根目录：默认 ~/.dsh/memory（可用环境变量 DSH_MEMORY_ROOT 覆盖）
-// v0.5：SQLite 为主存储（~/.dsh/biomemory/biomemory.db）。
+// v0.5：SQLite 为主存储（~/.dsh/memory-layer/memory.db）。
 // v0.6.1：单轨制——SQLite 是唯一运行时数据源；Markdown（hot/projects/longterm/
 // preferences）保留为只读备份与人工查看层，不再参与任何运行时写入/读取
 // （仅首次启动的一次性历史迁移会读它，之后永不读取）。
@@ -53,6 +53,10 @@ export const DEFAULTS = {
   injectSnapshot: true,   // 记忆快照段（systemPrompt.context，order -50）
   injectRecall: true,     // 触发式召回段（systemPrompt.context，order -40）
   injectSummary: true,    // 轮次结束沉淀提醒段（systemPrompt.section，order 200）
+  injectKnowledge: true,  // v0.12：长期记忆索引段（只列标题，正文用 knowledge 工具读）
+  // ---- v0.12：合并长期记忆（Markdown 知识库） ----
+  knowledgeDir: '',       // 长期记忆目录；空 = DSH_MEMORY_KNOWLEDGE_DIR 或 ~/Agent-knowledge
+  journalDir: '',         // 日志目录；空 = DSH_MEMORY_LAYER_JOURNAL_DIR 或 ~/.dsh/memory-layer/journal
 }
 
 // 冲突阈值从配置读取（模块加载时为默认，apply 时更新）
@@ -77,7 +81,7 @@ export const PATHS = {
   auditJson: path.join(MEMORY_ROOT, 'audit.jsonl'), // v0.3 结构化审计
   archive: path.join(MEMORY_ROOT, 'archive'),
   backups: path.join(MEMORY_ROOT, 'backups'),
-  config: path.join(MEMORY_ROOT, 'biomemory.config.json'), // 持久化配置（设置页写入，透明可改）
+  config: path.join(os.homedir(), '.dsh', 'memory-layer', 'config.json'), // 持久化配置（设置页写入，透明可改）
 }
 
 // 宽松布尔：只认 true/false、'true'/'false'、1/0、'1'/'0'；其余返回 undefined（保持默认）
@@ -87,10 +91,14 @@ export function toBoolean(v) {
   return undefined
 }
 
-// 配置持久化：从 biomemory.config.json 读取（不存在则用默认）
+// 配置持久化：从 memory-layer.config.json 读取（不存在则用默认）
 export function loadConfig() {
   try {
-    const raw = readFile(PATHS.config)
+    let raw = readFile(PATHS.config)
+    if (!raw.trim()) {
+      const legacy = readFile(path.join(os.homedir(), '.dsh', 'memory', 'biomemory.config.json'))
+      raw = legacy
+    }
     if (!raw.trim()) return { ...DEFAULTS }
     const saved = JSON.parse(raw)
     const merged = { ...DEFAULTS }
@@ -111,9 +119,14 @@ export function loadConfig() {
         case 'nearDuplicateAction':
           merged[k] = v === 'skip' ? 'skip' : 'merge'
           break
+        case 'knowledgeDir':
+        case 'journalDir':
+          if (typeof v === 'string') merged[k] = v
+          break
         case 'injectSnapshot':
         case 'injectRecall':
-        case 'injectSummary': {
+        case 'injectSummary':
+        case 'injectKnowledge': {
           // v0.11.3：布尔项单独处理——旧 default 分支用 Number(v) > 0 判断，
           // false 会被当成「无效」丢掉并回落到默认 true，等于关不掉。
           const b = toBoolean(v)
