@@ -158,7 +158,7 @@ function toRow(e) {
   }
 }
 
-/** entries 行 → 记忆对象 */
+/** 行对象 → 记忆对象 */
 function fromRow(r) {
   return {
     entry_id: r.entry_id,

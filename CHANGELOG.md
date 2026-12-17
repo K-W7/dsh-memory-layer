@@ -3,6 +3,22 @@
 All notable changes to dsh-memory-layer. The canonical history also lives in the README
 version-history table; this file exists so the changes are visible on npm and in the tarball.
 
+## v0.12.8 — 2026-12-17（手机端适配）
+
+> 初版补丁包标为 `0.12.7+mobile.1`；npm 发布时会清理 semver 构建元数据，正式发布号顺延为 `0.12.8`。
+
+### Changed
+
+- 手机端适配（≤768px，与宿主侧栏抽屉断点一致）：书架从左侧 240px 栏改为顶部横向滚动书脊条，
+  Reader 占满宽度；隐藏纸张装订阴影；搜索框独占一行，统计行单独显示。
+- 移动端书脊高度与触控热区、按钮/正文/标题字号按手机调整；输入框和正文编辑区使用 16px 字号，
+  避免 WebView 聚焦缩放；编辑区缩短高度并适配底部安全区。
+- 移动端直接展示全部书脊（横向滚动），不再显示「展开/收起」；桌面端保持 0.12.7 原样。
+- 移动端书架顺序改为「现在、日志、长期记忆…」；选中书脊自动滚入视口；切换条目时 Reader 回到顶部。
+- 短高度（≤560px，横屏/小窗/软键盘）时书脊缩小、隐藏统计行、根容器可纵向滚动，避免阅读区被压成 0。
+- 触屏取消粘性 hover 并补 `:active` 按压反馈；正文长词可断行、图片不超宽。
+- 客户端 inject 增加 `uiResponsive`，用标准 prop `useMediaQuery('(max-width: 768px)')` 判断窄屏。
+
 ## v0.12.7 — 2026-12-12
 
 ### Changed

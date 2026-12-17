@@ -44,13 +44,13 @@ const version = String(pkg.version ?? '')
 const name = String(pkg.name ?? '(unnamed)')
 
 // ── 1. 版本号 / description ────────────────────────────────────────────────
-if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
+if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) {
   fail(`package.json version 不是合法 semver: "${version}"`)
 } else {
   pass(`版本号 ${version}`)
 }
 const desc = String(pkg.description ?? '')
-const descVer = /v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/.exec(desc)?.[1]
+const descVer = /v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)/.exec(desc)?.[1]
 if (!descVer) {
   warn('description 未内嵌版本号（建议写入，便于 npm 页面展示）')
 } else if (descVer !== version) {

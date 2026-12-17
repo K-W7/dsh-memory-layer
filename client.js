@@ -162,6 +162,78 @@ window.__ModuleLoader__.load({
       .mls-note{font-size:11px;color:#7a6f5d}
       .mls-glyph{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;
         font-size:14px;line-height:1;color:var(--dsw-alias-label-secondary)}
+      @media (max-width: 768px) {
+        .mls-root{flex-direction:column;gap:10px;padding:10px calc(10px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));font-size:14px}
+        .mls-shelf{width:auto;flex:none;padding:8px 8px 6px;border-radius:12px}
+        .mls-shelf-head{padding:0 2px 6px;font-size:12px}
+        .mls-shelf-head .mls-link{min-height:44px;min-width:44px;padding:6px 8px}
+        .mls-books-area{flex:none;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:4px 4px 8px;
+          scrollbar-width:thin;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+        .mls-row{display:flex;flex:none;padding:0}
+        .mls-books{width:auto;gap:6px;padding-bottom:2px}
+        .mls-book{width:44px;height:104px !important;border-radius:3px 4px 4px 3px}
+        .mls-book:hover,.mls-book.is-sel{transform:none}
+        .mls-book.is-sel{outline-offset:2px}
+        .mls-book .spine{font-size:10px;line-height:1.2;letter-spacing:.02em}
+        .mls-shelf-foot{padding:6px 2px 0;font-size:12px}
+        .mls-shelf-foot .mls-link{min-height:44px;min-width:44px;padding:8px 6px}
+        .mls-main{gap:8px}
+        .mls-top{gap:6px;flex-wrap:wrap}
+        .mls-search{flex:1 1 100%;height:42px;border-radius:10px}
+        .mls-search input{font-size:16px}
+        .mls-note.mls-stats{width:100%;padding:0 2px;font-size:10.5px}
+        .mls-paper{border-radius:12px}
+        .mls-binding{display:none}
+        .mls-leaf{padding:18px 16px 24px}
+        .mls-kicker{margin-bottom:8px}
+        .mls-h1{font-size:21px;line-height:1.4;margin-bottom:8px}
+        .mls-meta{gap:8px 12px;margin-bottom:12px;font-size:12px}
+        .mls-meta .mls-h1{flex:1 1 100%;font-size:20px}
+        .mls-meta .mls-link{min-height:44px;padding:6px 4px;display:inline-flex;align-items:center}
+        .mls-body{font-size:15px;line-height:1.85;max-width:none;overflow-wrap:anywhere}
+        .mls-body img{max-width:100%}
+        .mls-body p{margin-bottom:12px}
+        .mls-body h2,.mls-body h3,.mls-body h4{margin:16px 0 8px}
+        .mls-body ul,.mls-body ol{padding-left:20px}
+        .mls-body pre{font-size:12px;padding:9px 10px}
+        .mls-body code{font-size:12.5px}
+        .mls-tags{gap:6px}
+        .mls-tag{font-size:11px;padding:4px 10px}
+        .mls-item{padding:12px;margin-bottom:8px}
+        .mls-item b{font-size:14px}
+        .mls-item span{font-size:12px}
+        .mls-edit-input{font-size:20px;margin-bottom:12px}
+        .mls-edit-sm{font-size:16px;padding:10px 12px;margin-bottom:10px;background:rgba(255,255,255,.55)}
+        .mls-edit-area{min-height:240px;font-size:16px;line-height:1.8;padding:12px;resize:none;background:rgba(255,255,255,.55)}
+        .mls-actions{flex-wrap:wrap;gap:10px;margin-top:14px}
+        .mls-btn{font-size:14px;padding:10px 18px;min-height:44px;border-radius:9px}
+        .mls-form-row{margin-bottom:14px}
+        .mls-form-row label{font-size:12px}
+        .mls-empty{padding:20px 4px;font-size:13px}
+        .mls-note{font-size:12px}
+      }
+      @media (max-width: 768px) and (max-height: 560px) {
+        .mls-root{overflow-y:auto;gap:8px;padding-top:6px}
+        .mls-book{width:38px;height:82px !important}
+        .mls-book .spine{font-size:9px;line-height:1.1;top:6px;height:calc(100% - 12px)}
+        .mls-shelf{padding:4px 8px 4px}
+        .mls-shelf-head{padding-bottom:2px}
+        .mls-shelf-foot{padding-top:4px}
+        .mls-books-area{padding:4px 4px 4px}
+        .mls-note.mls-stats{display:none}
+        .mls-search{height:38px}
+        .mls-main{flex:none}
+        .mls-paper{overflow:visible;min-height:300px}
+        .mls-leaf{padding-top:14px}
+      }
+      @media (hover: none) {
+        .mls-link:hover{color:var(--dsw-alias-label-secondary)}
+        .mls-item:hover{background:transparent}
+        .mls-link:active{color:var(--dsw-alias-label-primary)}
+        .mls-item:active{background:rgba(43,37,29,.08)}
+        .mls-book:active{filter:brightness(1.1)}
+        .mls-btn:active{filter:brightness(.95)}
+      }
     `
 
     function renderMarkdown(text) {
@@ -245,6 +317,7 @@ window.__ModuleLoader__.load({
         const value = TEXT[lang][key] ?? TEXT.zh[key] ?? key
         return typeof value === 'function' ? value(...args) : value
       }
+      const narrow = props.useMediaQuery('(max-width: 768px)')
 
       const [working, setWorking] = useState([])
       const [knowledge, setKnowledge] = useState([])
@@ -269,6 +342,8 @@ window.__ModuleLoader__.load({
       const [journalDirDraft, setJournalDirDraft] = useState('')
       const [notice, setNotice] = useState('')
       const alive = useRef(true)
+      const paperRef = useRef(null)
+      const selectedBookRef = useRef(null)
 
       const load = () => {
         Promise.all([
@@ -294,6 +369,16 @@ window.__ModuleLoader__.load({
         load()
         return () => { alive.current = false }
       }, [])
+
+      useEffect(() => {
+        if (paperRef.current !== null) paperRef.current.scrollTop = 0
+      }, [sel, journalSel])
+
+      useEffect(() => {
+        if (narrow && selectedBookRef.current !== null) {
+          selectedBookRef.current.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+        }
+      }, [sel, narrow])
 
       const q = query.trim().toLowerCase()
       const books = useMemo(
@@ -442,6 +527,7 @@ window.__ModuleLoader__.load({
             style: { height: (item.kind === 'now' ? 190 : 122 + ((index * 53) % 68)) + 'px', background: item.kind === 'now' ? 'linear-gradient(180deg, #b05a46, #8f3f30)' : item.kind === 'journal' ? 'linear-gradient(180deg, #6a7570, #4f5955)' : spineBg(index) },
             title: item.title,
             onClick: () => select(item),
+            ref: item.key === sel ? selectedBookRef : undefined,
           },
           item.kind === 'now' ? h('span', { className: 'mls-ribbon' }) : null,
           h('span', { className: 'spine' }, spine(item.title)),
@@ -450,8 +536,8 @@ window.__ModuleLoader__.load({
       const nowBook = { key: 'now', kind: 'now', title: t('now') }
       const journalBook = { key: 'journal', kind: 'journal', title: t('journal') }
       const bookItems = books.map(item => ({ key: 'md:' + item.id, kind: 'md', source: 'md', id: item.id, title: item.title }))
-      const shelfList = [nowBook, ...bookItems, journalBook]
-      const visible = expanded ? shelfList : shelfList.slice(0, 12)
+      const shelfList = narrow ? [nowBook, journalBook, ...bookItems] : [nowBook, ...bookItems, journalBook]
+      const visible = expanded || narrow ? shelfList : shelfList.slice(0, 12)
       const rows = []
       for (let i = 0; i < visible.length; i += 4) rows.push(visible.slice(i, i + 4))
 
@@ -581,7 +667,9 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'mls-shelf-foot' },
-            h('button', { className: 'mls-link', onClick: () => setExpanded(value => !value) }, expanded ? t('collapse') : t('more', Math.max(0, books.length - 10))),
+            narrow
+              ? null
+              : h('button', { className: 'mls-link', onClick: () => setExpanded(value => !value) }, expanded ? t('collapse') : t('more', Math.max(0, books.length - 10))),
             h('button', { className: 'mls-link', onClick: () => openSettings() }, t('settings')),
             h('button', { className: 'mls-link', onClick: () => load() }, t('refresh')),
           ),
@@ -597,9 +685,9 @@ window.__ModuleLoader__.load({
               placeholder: t('search'),
               onChange: event => setQuery(event.target.value),
             })),
-            h('span', { className: 'mls-note' }, stats ? `${t('total')} ${stats.total ?? 0} · ${t('longterm')} ${knowledge.length} · ${t('journalCount')} ${journal.length}` : ''),
+            h('span', { className: 'mls-note mls-stats' }, stats ? `${t('total')} ${stats.total ?? 0} · ${t('longterm')} ${knowledge.length} · ${t('journalCount')} ${journal.length}` : ''),
           ),
-          h('div', { className: 'mls-paper' }, h('div', { className: 'mls-binding' }), page),
+          h('div', { className: 'mls-paper', ref: paperRef }, h('div', { className: 'mls-binding' }), page),
           failure !== '' ? h('p', { className: 'mls-note' }, failure) : null,
         ),
       )
@@ -624,6 +712,6 @@ window.__ModuleLoader__.load({
       }, 'dsh-memory-layer: panel')
     }
 
-    return { inject: ['slots', 'locale'], name: 'dsh-memory-layer', apply }
+    return { inject: ['slots', 'locale', 'uiResponsive'], name: 'dsh-memory-layer', apply }
   },
 })

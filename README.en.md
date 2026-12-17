@@ -2,7 +2,7 @@
 
 > **A memory layer for DeepSeek Harness**: working memory, long-term memory, and a private journal — in one local plugin.
 
-**v0.12.7** · MIT · DSH 0.3.x (`^0.3.0-rc.1`) · Node `^24.22.3 || >=26.13.1`
+**v0.12.8** · MIT · DSH 0.3.x (`^0.3.0-rc.1`) · Node `^24.22.3 || >=26.13.1`
 
 ---
 
@@ -103,5 +103,6 @@ MIT.
 
 ## Version History
 
+- v0.12.8 — 2026-12-17: mobile layout (≤768px shelf becomes a horizontally scrolling spine strip above a full-width Reader, 16px inputs avoid WebView zoom, touch-sized targets; ≤560px short-height support); desktop unchanged; 93 tests. The initial patch tarball was labelled `0.12.7+mobile.1`; npm strips build metadata, so the release is numbered `0.12.8`.
 - v0.12.7 — 2026-12-12: adapted to DSH 0.3.0-rc.1 (engines widened to `^0.3.0-rc.1`, memory API explicitly requires auth); 92 tests.
 - v0.12.6 — 2026-12-12: merged long-term memory + journal, shelf Reader, single agent, zh/en labels; 92 tests.
